@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Secret": {
+      "title": "Secret",
+      "description": "An anonymous secret or post in the tree hole.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "emotion": { "type": "string" },
+        "createdAt": { "type": "string", "description": "ISO String representation" },
+        "hugCount": { "type": "number" },
+        "aiReply": { "type": "string" },
+        "authorId": { "type": "string" }
+      },
+      "required": ["text", "emotion", "createdAt", "hugCount", "authorId"]
+    },
+    "JournalEntry": {
+      "title": "Journal Entry",
+      "description": "A private journal entry for a user.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "emotion": { "type": "string" },
+        "text": { "type": "string" },
+        "details": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["date", "emotion", "text", "userId"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User profile containing personal information like avatar.",
+      "type": "object",
+      "properties": {
+        "avatar": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["userId"]
+    }
+  },
+  "firestore": {
+    "secrets": {
+      "schema": { "$ref": "#/entities/Secret" },
+      "description": "A global collection of public secrets."
+    },
+    "journals": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "A global collection of private journal entries."
+    },
+    "users": {
+        "schema": { "$ref": "#/entities/UserProfile" },
+        "description": "A collection mapping userId to UserProfile."
+    }
+  }
+}

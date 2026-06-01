@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidSecret(data) {
+      return data.keys().hasAll(['text', 'emotion', 'createdAt', 'hugCount', 'authorId']) &&
+             data.text is string && data.text.size() <= 10000 &&
+             data.emotion is string && data.emotion.size() <= 20 &&
+             data.createdAt is string && data.createdAt.size() <= 50 &&
+             data.hugCount is number &&
+             data.authorId is string && data.authorId.size() <= 128 &&
+             (
+               !("aiReply" in data) ||
+               (data.aiReply is string && data.aiReply.size() <= 10000)
+             ) &&
+             (
+               !("replies" in data) ||
+               (data.replies is list && data.replies.size() <= 1000)
+             );
+    }
+
+    match /secrets/{secretId} {
+      allow read: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(secretId) && isValidSecret(incoming()) && 
+                    incoming().authorId == request.auth.uid && 
+                    (incoming().keys().size() <= 7);
+      allow update: if isSignedIn() && isValidId(secretId) && isValidSecret(incoming()) && 
+                    incoming().authorId == existing().authorId && // immutable authorId
+                    (
+                      // Action: owner updates text
+                      (incoming().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['text'])) ||
+                      // Action: anyone can increment hug count or reply
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['hugCount', 'replies'])) ||
+                      // Action: both
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['hugCount'])) ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['replies']))
+                    );
+      allow delete: if isSignedIn() && existing().authorId == request.auth.uid;
+    }
+
+    function isValidJournal(data) {
+       return data.keys().hasAll(['date', 'emotion', 'text', 'userId']) &&
+             data.date is string && data.date.size() <= 20 &&
+             data.emotion is string && data.emotion.size() <= 20 &&
+             data.text is string && data.text.size() <= 10000 &&
+             data.userId == request.auth.uid &&
+             (
+               !("details" in data) ||
+               (data.details is string && data.details.size() <= 100000)
+             );
+    }
+
+    match /journals/{journalId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(journalId) && isValidJournal(incoming()) && 
+                    (incoming().keys().size() == 4 || (incoming().keys().size() == 5 && "details" in incoming()));
+      allow update: if isSignedIn() && isValidId(journalId) && isValidJournal(incoming()) && 
+                    incoming().userId == existing().userId &&
+                    (
+                      incoming().diff(existing()).affectedKeys().hasOnly(['emotion', 'text', 'details', 'date'])
+                    );
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'avatar']) &&
+             data.userId == request.auth.uid &&
+             data.avatar is string && data.avatar.size() <= 200000 &&
+             (!('username' in data) || (data.username is string && data.username.size() <= 50));
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && isValidUserProfile(incoming()) && incoming().userId == existing().userId &&
+                    (
+                      incoming().diff(existing()).affectedKeys().hasOnly(['avatar', 'username'])
+                    );
+    }
+  }
+}

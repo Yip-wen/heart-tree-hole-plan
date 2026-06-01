@@ -1,0 +1,6 @@
+{
+  "name": "心理树洞",
+  "description": "一个温存和安宁的匿名心里倾诉空间与治愈系心灵树洞：包括心情广场、情绪记录日历以及心理测试与咨询指南等数字化心灵避风港。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
